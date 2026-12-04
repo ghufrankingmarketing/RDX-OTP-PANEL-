@@ -1,0 +1,6 @@
+{
+  "name": "RDX OTP PANEL",
+  "description": "Smart digital verification management — virtual numbers, temporary email, and order tracking by GHUFRAN KING DIGITAL.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

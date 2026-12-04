@@ -1,11 +1,11 @@
 import {useCallback, useEffect, useState} from 'react';
 import {Copy, Info, Loader2, Mail, Plus, RefreshCw, Trash2} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
-import {apiRequest, formatDateTime, formatTimeRemaining} from '../../lib/api';
+import {apiRequest, formatDateTime, formatTimeRemaining, formatUsd} from '../../lib/api';
 import type {TempMailInbox} from '../../types';
 
 export function TempMailView() {
-  const {bootstrap, token, refreshUser, pushToast, formatMoney} = useApp();
+  const {bootstrap, token, refreshUser, pushToast} = useApp();
   const [inboxes, setInboxes] = useState<TempMailInbox[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDomainId, setSelectedDomainId] = useState<number | null>(null);
@@ -130,7 +130,7 @@ export function TempMailView() {
           >
             {domains.map((d) => (
               <option key={d.id} value={d.id}>
-                @{d.domain} · {d.ttl_minutes} min · {d.price_cents === 0 ? 'Free' : formatMoney(d.price_cents)}
+                @{d.domain} · {d.ttl_minutes} min · {d.price_cents === 0 ? 'Free' : formatUsd(d.price_cents)}
               </option>
             ))}
           </select>

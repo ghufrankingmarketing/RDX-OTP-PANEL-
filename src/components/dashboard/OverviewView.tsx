@@ -1,6 +1,6 @@
 import {ArrowRight, CheckCircle2, Clock, CreditCard, ListOrdered, Mail, Smartphone, Wallet} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
-import {formatDateTime} from '../../lib/api';
+import {formatDateTime, formatUsd} from '../../lib/api';
 import type {OrderRecord, TransactionRecord} from '../../types';
 
 export interface OverviewData {
@@ -22,12 +22,12 @@ export function OverviewView({
   data: OverviewData | null;
   loading: boolean;
 }) {
-  const {user, setDashboardTab, formatMoney} = useApp();
+  const {user, setDashboardTab} = useApp();
 
   const kpis = [
     {
       label: 'Wallet Balance',
-      value: formatMoney(user?.wallet_balance_cents || 0),
+      value: formatUsd(user?.wallet_balance_cents || 0),
       icon: Wallet,
       accent: 'text-blue-700 bg-blue-50',
       action: () => setDashboardTab('deposit'),
@@ -193,7 +193,7 @@ export function OverviewView({
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                      {formatMoney(order.price_cents)}
+                      {formatUsd(order.price_cents)}
                     </p>
                     <p className="text-xs font-medium text-blue-700">{order.status}</p>
                   </div>
@@ -250,10 +250,10 @@ export function OverviewView({
                         txn.amount_cents >= 0 ? 'text-emerald-700' : 'text-slate-900'
                       }`}
                     >
-                      {txn.amount_cents >= 0 ? `+${formatMoney(txn.amount_cents)}` : formatMoney(txn.amount_cents)}
+                      {txn.amount_cents >= 0 ? `+${formatUsd(txn.amount_cents)}` : formatUsd(txn.amount_cents)}
                     </p>
                     <p className="font-mono text-xs text-slate-500 tabular-nums">
-                      Bal {formatMoney(txn.balance_after_cents)}
+                      Bal {formatUsd(txn.balance_after_cents)}
                     </p>
                   </div>
                 </div>

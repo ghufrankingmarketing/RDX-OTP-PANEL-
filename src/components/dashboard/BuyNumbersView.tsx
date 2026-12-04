@@ -1,11 +1,11 @@
 import {useEffect, useMemo, useState} from 'react';
 import {AlertCircle, Info, Loader2, Search, Smartphone} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
-import {apiRequest} from '../../lib/api';
+import {apiRequest, formatUsd} from '../../lib/api';
 import type {InventoryItem, OrderRecord} from '../../types';
 
 export function BuyNumbersView({onOrderCreated}: {onOrderCreated: () => void}) {
-  const {bootstrap, preselectedInventoryId, token, user, refreshUser, setDashboardTab, pushToast, formatMoney} = useApp();
+  const {bootstrap, preselectedInventoryId, token, user, refreshUser, setDashboardTab, pushToast} = useApp();
   const [countrySearch, setCountrySearch] = useState('');
   const [selectedCountryId, setSelectedCountryId] = useState<number | 'ALL'>('ALL');
   const [serviceSearch, setServiceSearch] = useState('');
@@ -181,7 +181,7 @@ export function BuyNumbersView({onOrderCreated}: {onOrderCreated: () => void}) {
 
                     <div className="flex items-center justify-between gap-4 sm:justify-end">
                       <span className="font-mono text-sm font-bold text-slate-950 tabular-nums">
-                        {formatMoney(item.price_cents)}
+                        {formatUsd(item.price_cents)}
                       </span>
                       <button
                         type="button"
@@ -221,13 +221,13 @@ export function BuyNumbersView({onOrderCreated}: {onOrderCreated: () => void}) {
               <div className="flex justify-between">
                 <span className="text-slate-500">Order Price</span>
                 <span className="font-mono font-bold text-slate-950 tabular-nums">
-                  {formatMoney(confirmItem.price_cents)}
+                  {formatUsd(confirmItem.price_cents)}
                 </span>
               </div>
               <div className="flex justify-between border-t border-slate-200 pt-2.5">
                 <span className="text-slate-500">Your Wallet Balance</span>
                 <span className="font-mono font-semibold text-blue-700 tabular-nums">
-                  {formatMoney(user?.wallet_balance_cents || 0)}
+                  {formatUsd(user?.wallet_balance_cents || 0)}
                 </span>
               </div>
             </div>

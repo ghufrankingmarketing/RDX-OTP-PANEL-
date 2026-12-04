@@ -1,7 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {ArrowDownLeft, ArrowUpRight, Eye, Loader2, Upload, Wallet} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
-import {apiRequest, formatDateTime} from '../../lib/api';
+import {apiRequest, formatDateTime, formatUsd} from '../../lib/api';
 import type {DepositRecord, TransactionRecord} from '../../types';
 
 export interface WalletData {
@@ -19,7 +19,7 @@ export function WalletSummaryView({
   data: WalletData | null;
   loading: boolean;
 }) {
-  const {user, setDashboardTab, formatMoney} = useApp();
+  const {user, setDashboardTab} = useApp();
 
   return (
     <div className="space-y-6">
@@ -27,7 +27,7 @@ export function WalletSummaryView({
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <p className="text-xs font-medium text-slate-500">Available Balance</p>
           <p className="mt-2 font-mono text-2xl font-bold text-blue-700 tabular-nums">
-            {formatMoney(data?.balanceCents ?? user?.wallet_balance_cents ?? 0)}
+            {formatUsd(data?.balanceCents ?? user?.wallet_balance_cents ?? 0)}
           </p>
           <button
             type="button"
@@ -41,7 +41,7 @@ export function WalletSummaryView({
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <p className="text-xs font-medium text-slate-500">Total Deposits</p>
           <p className="mt-2 font-mono text-2xl font-bold text-slate-950 tabular-nums">
-            {formatMoney(data?.totalDepositsCents ?? user?.total_deposits_cents ?? 0)}
+            {formatUsd(data?.totalDepositsCents ?? user?.total_deposits_cents ?? 0)}
           </p>
           <p className="mt-4 text-xs text-slate-500">Approved wallet top-ups</p>
         </div>
@@ -49,7 +49,7 @@ export function WalletSummaryView({
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <p className="text-xs font-medium text-slate-500">Total Spending</p>
           <p className="mt-2 font-mono text-2xl font-bold text-slate-950 tabular-nums">
-            {formatMoney(data?.totalSpentCents ?? user?.total_spent_cents ?? 0)}
+            {formatUsd(data?.totalSpentCents ?? user?.total_spent_cents ?? 0)}
           </p>
           <p className="mt-4 text-xs text-slate-500">Virtual numbers & Temp Mail</p>
         </div>
@@ -97,7 +97,7 @@ export function WalletSummaryView({
                     <td className="px-5 py-3 text-slate-800">{d.method_name}</td>
                     <td className="px-5 py-3 font-mono text-xs text-slate-600">{d.reference_code}</td>
                     <td className="px-5 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums">
-                      {formatMoney(d.amount_cents)}
+                      {formatUsd(d.amount_cents)}
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold">
                       <span
@@ -133,11 +133,9 @@ export function DepositView({
   data: WalletData | null;
   onDepositSubmitted: () => void;
 }) {
-  const {bootstrap, token, pushToast, formatMoney, currency} = useApp();
+  const {bootstrap, token, pushToast} = useApp();
   const methods = bootstrap?.paymentMethods || [];
-  const autoGatewayEnabled = Boolean(bootstrap?.providersConfigured.paymentGateway);
 
-  const [depositMode, setDepositMode] = useState<'manual' | 'auto'>('manual');
   const [selectedMethodId, setSelectedMethodId] = useState<number>(() => methods[0]?.id || 0);
   const [amountDollars, setAmountDollars] = useState('');
   const [referenceCode, setReferenceCode] = useState('');
@@ -174,31 +172,7 @@ export function DepositView({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
-
-    if (depositMode === 'auto') {
-      setSubmitting(true);
-      try {
-        const res = await apiRequest<{depositId: string; checkoutUrl: string}>('/api/payments/create-checkout', {
-          method: 'POST',
-          token,
-          body: {amountDollars: Number(amountDollars)},
-        });
-        if (res.checkoutUrl && res.checkoutUrl.startsWith('https://')) {
-          onDepositSubmitted();
-          window.location.assign(res.checkoutUrl);
-          return;
-        }
-        throw new Error('Gateway did not return a valid HTTPS checkout link.');
-      } catch (err) {
-        pushToast('error', err instanceof Error ? err.message : 'Unable to start instant checkout.');
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
-    if (!selectedMethod) return;
+    if (!token || !selectedMethod) return;
     if (!proofBase64) {
       pushToast('error', 'Please upload your payment proof screenshot.');
       return;
@@ -248,72 +222,10 @@ export function DepositView({
       <div className="rounded-2xl border border-slate-200 bg-white p-6 lg:col-span-6">
         <h2 className="font-display text-lg font-bold text-slate-950">Submit Wallet Deposit</h2>
         <p className="mt-1 text-xs text-slate-500">
-          {autoGatewayEnabled
-            ? 'Pay instantly via automated gateway or submit a manual transfer receipt.'
-            : 'Select an admin-verified payment method, transfer funds, and upload your receipt proof.'}
+          Select an admin-verified payment method, transfer funds, and upload your receipt proof.
         </p>
 
-        {autoGatewayEnabled && (
-          <div className="mt-4 flex items-center gap-1 rounded-xl bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => setDepositMode('auto')}
-              className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-colors ${
-                depositMode === 'auto' ? 'bg-blue-700 text-white shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              Instant Auto-Pay
-            </button>
-            <button
-              type="button"
-              onClick={() => setDepositMode('manual')}
-              className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-colors ${
-                depositMode === 'manual' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              Manual Transfer + Proof
-            </button>
-          </div>
-        )}
-
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {depositMode === 'auto' && autoGatewayEnabled ? (
-            <>
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950">
-                <p className="font-semibold">Automatic Instant Credit</p>
-                <p className="mt-1 leading-relaxed text-emerald-900">
-                  Your wallet credits automatically as soon as the payment gateway confirms your payment.
-                </p>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Amount (USD Base)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min={2}
-                  required
-                  value={amountDollars}
-                  onChange={(e) => setAmountDollars(e.target.value)}
-                  placeholder="e.g. 10.00"
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
-                />
-                {currency !== 'USD' && Number(amountDollars) > 0 && (
-                  <p className="mt-1 font-mono text-[11px] text-blue-700 tabular-nums">
-                    ≈ {formatMoney(Math.round(Number(amountDollars) * 100))} ({currency})
-                  </p>
-                )}
-              </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
-              >
-                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                <span>{submitting ? 'Opening Checkout...' : 'Continue to Instant Checkout'}</span>
-              </button>
-            </>
-          ) : (
-            <>
           <div>
             <label className="block text-xs font-semibold text-slate-700">Payment Method</label>
             <select
@@ -323,7 +235,7 @@ export function DepositView({
             >
               {methods.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.name} (Min {formatMoney(m.min_amount_cents)})
+                  {m.name} (Min {formatUsd(m.min_amount_cents)})
                 </option>
               ))}
             </select>
@@ -346,7 +258,7 @@ export function DepositView({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Amount (USD Base)</label>
+              <label className="block text-xs font-semibold text-slate-700">Amount (USD)</label>
               <input
                 type="number"
                 step="0.01"
@@ -357,11 +269,6 @@ export function DepositView({
                 placeholder="e.g. 10.00"
                 className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
-              {currency !== 'USD' && Number(amountDollars) > 0 && (
-                <p className="mt-1 font-mono text-[11px] text-blue-700 tabular-nums">
-                  ≈ {formatMoney(Math.round(Number(amountDollars) * 100))} ({currency})
-                </p>
-              )}
             </div>
 
             <div>
@@ -397,8 +304,6 @@ export function DepositView({
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>{submitting ? 'Submitting Request...' : 'Submit Deposit Request'}</span>
           </button>
-          </>
-          )}
         </form>
       </div>
 
@@ -424,7 +329,7 @@ export function DepositView({
 
                 <div className="flex flex-col items-end gap-1.5 shrink-0">
                   <span className="font-mono text-sm font-bold text-slate-950 tabular-nums">
-                    {formatMoney(dep.amount_cents)}
+                    {formatUsd(dep.amount_cents)}
                   </span>
                   <span
                     className={`text-xs font-semibold ${
@@ -482,7 +387,6 @@ export function TransactionsView({
   transactions: TransactionRecord[];
   loading: boolean;
 }) {
-  const {formatMoney} = useApp();
   const [typeFilter, setTypeFilter] = useState<'all' | 'deposit' | 'purchase' | 'refund'>('all');
 
   const filtered = useMemo(() => {
@@ -558,10 +462,10 @@ export function TransactionsView({
                         txn.amount_cents >= 0 ? 'text-emerald-700' : 'text-slate-900'
                       }`}
                     >
-                      {txn.amount_cents >= 0 ? `+${formatMoney(txn.amount_cents)}` : formatMoney(txn.amount_cents)}
+                      {txn.amount_cents >= 0 ? `+${formatUsd(txn.amount_cents)}` : formatUsd(txn.amount_cents)}
                     </td>
                     <td className="px-5 py-3.5 text-right font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                      {formatMoney(txn.balance_after_cents)}
+                      {formatUsd(txn.balance_after_cents)}
                     </td>
                     <td className="px-5 py-3.5 font-mono text-xs text-slate-500 whitespace-nowrap tabular-nums">
                       {formatDateTime(txn.created_at)}

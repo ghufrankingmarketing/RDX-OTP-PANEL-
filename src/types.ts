@@ -63,7 +63,6 @@ export interface PaymentMethod {
 
 export interface PublicBootstrap {
   settings: SiteSettings;
-  currencyRates: Record<string, number>;
   countries: Country[];
   services: ServiceItem[];
   inventory: InventoryItem[];
@@ -74,7 +73,6 @@ export interface PublicBootstrap {
     tempmail: boolean;
     paymentGateway: boolean;
   };
-  googleAuthEnabled: boolean;
 }
 
 export interface UserProfile {

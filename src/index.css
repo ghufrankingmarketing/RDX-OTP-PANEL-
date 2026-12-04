@@ -7,11 +7,9 @@
 }
 
 @layer base {
-  html,
-  body {
+  html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    overflow-x: clip;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -21,14 +19,6 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -18,22 +18,10 @@ export const db = new Database(path.resolve(dataDir, 'rdx_panel.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-export const DEFAULT_CURRENCY_RATES: Record<string, number> = {
-  USD: 1,
-  PKR: 278.5,
-  IDR: 15850,
-  EUR: 0.92,
-  GBP: 0.79,
-  AED: 3.67,
-  INR: 84.5,
-};
-
 export function initDatabase(): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      firebase_uid TEXT UNIQUE,
-      auth_provider TEXT NOT NULL DEFAULT 'password',
       full_name TEXT NOT NULL,
       username TEXT NOT NULL UNIQUE,
       email TEXT NOT NULL UNIQUE,
@@ -89,28 +77,6 @@ export function initDatabase(): void {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
-    CREATE TABLE IF NOT EXISTS provider_configs (
-      provider_type TEXT PRIMARY KEY CHECK (provider_type IN ('sms', 'tempmail')),
-      provider_name TEXT NOT NULL,
-      base_url TEXT NOT NULL DEFAULT '',
-      api_key TEXT NOT NULL DEFAULT '',
-      auth_mode TEXT NOT NULL DEFAULT 'rest_bearer',
-      profit_margin_percent INTEGER NOT NULL DEFAULT 25,
-      enabled INTEGER NOT NULL DEFAULT 0,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS payment_gateway_config (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      gateway_name TEXT NOT NULL DEFAULT 'Automated Payment Gateway',
-      checkout_url TEXT NOT NULL DEFAULT '',
-      api_key TEXT NOT NULL DEFAULT '',
-      webhook_secret TEXT NOT NULL DEFAULT '',
-      min_amount_cents INTEGER NOT NULL DEFAULT 200,
-      enabled INTEGER NOT NULL DEFAULT 0,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
     CREATE TABLE IF NOT EXISTS countries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       code TEXT NOT NULL UNIQUE,
@@ -134,7 +100,6 @@ export function initDatabase(): void {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       country_id INTEGER NOT NULL,
       service_id INTEGER NOT NULL,
-      cost_cents INTEGER NOT NULL DEFAULT 0,
       price_cents INTEGER NOT NULL,
       stock INTEGER NOT NULL DEFAULT 0,
       provider_supported INTEGER NOT NULL DEFAULT 1,
@@ -276,59 +241,29 @@ export function initDatabase(): void {
     );
   `);
 
-  // Safe schema migrations for existing DBs
-  const userCols = db.prepare(`PRAGMA table_info(users)`).all() as Array<{name: string}>;
-  if (!userCols.some((c) => c.name === 'firebase_uid')) {
-    db.exec(`ALTER TABLE users ADD COLUMN firebase_uid TEXT`);
-    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_firebase_uid ON users(firebase_uid) WHERE firebase_uid IS NOT NULL`);
-  }
-  if (!userCols.some((c) => c.name === 'auth_provider')) {
-    db.exec(`ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'password'`);
-  }
-
-  const invCols = db.prepare(`PRAGMA table_info(inventory)`).all() as Array<{name: string}>;
-  if (!invCols.some((c) => c.name === 'cost_cents')) {
-    db.exec(`ALTER TABLE inventory ADD COLUMN cost_cents INTEGER NOT NULL DEFAULT 0`);
-    db.exec(`UPDATE inventory SET cost_cents = CAST(ROUND(price_cents * 0.78) AS INTEGER) WHERE cost_cents = 0`);
-  }
-
-  const provCols = db.prepare(`PRAGMA table_info(provider_configs)`).all() as Array<{name: string}>;
-  if (!provCols.some((c) => c.name === 'auth_mode')) {
-    db.exec(`ALTER TABLE provider_configs ADD COLUMN auth_mode TEXT NOT NULL DEFAULT 'rest_bearer'`);
-  }
-
   seedInitialCatalog();
 }
 
 function seedInitialCatalog(): void {
-  const insertSetting = db.prepare('INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)');
-  const defaults: Array<[string, string]> = [
-    ['brand_name', 'RDX OTP PANEL'],
-    ['agency_name', 'GHUFRAN KING DIGITAL'],
-    ['tagline', 'Your Digital Growth Partner.'],
-    ['logo_url', ''],
-    ['announcement_enabled', 'true'],
-    ['announcement_text', '🚀 RDX OTP PANEL IS LIVE! | Virtual Numbers | Temp Mail | Secure & Simple'],
-    ['support_whatsapp', '+92 311 3106280'],
-    ['support_email', 'support@rdxotppanel.com'],
-    ['maintenance_mode', 'false'],
-    ['maintenance_message', 'Scheduled maintenance is currently underway. Services will resume shortly.'],
-    ['currency_rates', JSON.stringify(DEFAULT_CURRENCY_RATES)],
-  ];
-  for (const [k, v] of defaults) {
-    insertSetting.run(k, v);
+  const settingsCount = db.prepare('SELECT COUNT(*) as c FROM site_settings').get() as {c: number};
+  if (settingsCount.c === 0) {
+    const insertSetting = db.prepare('INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)');
+    const defaults: Array<[string, string]> = [
+      ['brand_name', 'RDX OTP PANEL'],
+      ['agency_name', 'GHUFRAN KING DIGITAL'],
+      ['tagline', 'Your Digital Growth Partner.'],
+      ['logo_url', ''],
+      ['announcement_enabled', 'true'],
+      ['announcement_text', '🚀 RDX OTP PANEL IS LIVE! | Virtual Numbers | Temp Mail | Secure & Simple'],
+      ['support_whatsapp', '+92 311 3106280'],
+      ['support_email', 'support@rdxotppanel.com'],
+      ['maintenance_mode', 'false'],
+      ['maintenance_message', 'Scheduled maintenance is currently underway. Services will resume shortly.'],
+    ];
+    for (const [k, v] of defaults) {
+      insertSetting.run(k, v);
+    }
   }
-
-  const insertProv = db.prepare(
-    'INSERT OR IGNORE INTO provider_configs (provider_type, provider_name, base_url, api_key, auth_mode, profit_margin_percent, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)',
-  );
-  insertProv.run('sms', 'Primary SMS API Partner', '', '', 'rest_bearer', 25, 0);
-  insertProv.run('tempmail', 'Primary TempMail API Partner', '', '', 'rest_bearer', 20, 0);
-
-  db.prepare(
-    `INSERT OR IGNORE INTO payment_gateway_config (id, gateway_name, checkout_url, api_key, webhook_secret, min_amount_cents, enabled)
-     VALUES (1, 'Automated Payment Gateway', '', '', '', 200, 0)`,
-  ).run();
 
   const countryCount = db.prepare('SELECT COUNT(*) as c FROM countries').get() as {c: number};
   if (countryCount.c === 0) {
@@ -377,7 +312,7 @@ function seedInitialCatalog(): void {
     const allCountries = db.prepare('SELECT id, code FROM countries').all() as Array<{id: number; code: string}>;
     const allServices = db.prepare('SELECT id, slug FROM services').all() as Array<{id: number; slug: string}>;
     const insertInv = db.prepare(
-      'INSERT INTO inventory (country_id, service_id, cost_cents, price_cents, stock, provider_supported, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO inventory (country_id, service_id, price_cents, stock, provider_supported, enabled) VALUES (?, ?, ?, ?, ?, ?)',
     );
 
     const basePrices: Record<string, number> = {
@@ -411,10 +346,10 @@ function seedInitialCatalog(): void {
         const base = basePrices[s.slug] ?? 100;
         const mult = countryMultiplier[c.code] ?? 1;
         const priceCents = Math.round((base * mult) / 5) * 5;
-        const costCents = Math.round(priceCents * 0.78);
+        // Deterministic stock distribution with realistic 0-stock entries ("Currently Unavailable")
         const hash = (c.id * 17 + s.id * 31) % 10;
         const stock = hash === 0 || hash === 5 ? 0 : hash * 28 + 14;
-        insertInv.run(c.id, s.id, costCents, priceCents, stock, 1, 1);
+        insertInv.run(c.id, s.id, priceCents, stock, 1, 1);
       }
     }
   }
@@ -438,7 +373,7 @@ function seedInitialCatalog(): void {
       'EasyPaisa / JazzCash (PK)',
       'GHUFRAN KING DIGITAL',
       '+92 311 3106280',
-      'Send the exact PKR/USD-equivalent amount via EasyPaisa or JazzCash, enter your 11-digit Transaction ID below, and upload your receipt screenshot for verification.',
+      'Send the exact USD-equivalent amount via EasyPaisa or JazzCash, enter your 11-digit Transaction ID below, and upload your receipt screenshot for verification.',
       200,
       50000,
       1,

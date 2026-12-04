@@ -1,9 +1,10 @@
 import {useMemo, useState} from 'react';
 import {Search, ArrowRight, Mail} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
+import {formatUsd} from '../../lib/api';
 
 export function PricingPage() {
-  const {bootstrap, bootstrapLoading, navigate, user, formatMoney} = useApp();
+  const {bootstrap, bootstrapLoading, navigate, user} = useApp();
   const [search, setSearch] = useState('');
   const [countryFilter, setCountryFilter] = useState('ALL');
   const [availabilityFilter, setAvailabilityFilter] = useState<'all' | 'available'>('all');
@@ -38,28 +39,29 @@ export function PricingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
       <div className="max-w-2xl">
-        <p className="text-xs font-semibold text-blue-700 sm:text-sm">Transparent Pricing</p>
-        <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+        <p className="text-sm font-semibold text-blue-700">Transparent Pricing</p>
+        <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
           Live Service & Country Pricing
         </h1>
-        <p className="mt-2 text-xs text-slate-600 sm:text-base">
-          All rates synchronize automatically with live catalog settings.
+        <p className="mt-3 text-base text-slate-600">
+          All rates synchronize automatically with admin-managed catalog settings. Pay only for active verification
+          orders from your wallet balance.
         </p>
       </div>
 
       {/* Filters */}
-      <div className="mt-5 grid grid-cols-1 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 sm:mt-8 sm:grid-cols-12 sm:gap-4 sm:p-4">
+      <div className="mt-8 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-12">
         <div className="relative sm:col-span-5">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search service or country..."
             aria-label="Search pricing catalog"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none sm:py-2.5 sm:pl-10 sm:text-sm"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
           />
         </div>
         <div className="sm:col-span-4">
@@ -67,7 +69,7 @@ export function PricingPage() {
             value={countryFilter}
             onChange={(e) => setCountryFilter(e.target.value)}
             aria-label="Filter by country"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none sm:px-3.5 sm:py-2.5 sm:text-sm"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
           >
             <option value="ALL">All Countries ({countries.length})</option>
             {countries.map((c) => (
@@ -81,7 +83,7 @@ export function PricingPage() {
           <button
             type="button"
             onClick={() => setAvailabilityFilter('all')}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors sm:py-2 ${
+            className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-colors ${
               availabilityFilter === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
@@ -90,7 +92,7 @@ export function PricingPage() {
           <button
             type="button"
             onClick={() => setAvailabilityFilter('available')}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors sm:py-2 ${
+            className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-colors ${
               availabilityFilter === 'available' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
@@ -99,59 +101,8 @@ export function PricingPage() {
         </div>
       </div>
 
-      {/* Mobile Compact Cards */}
-      <div className="mt-4 space-y-2.5 md:hidden">
-        {bootstrapLoading ? (
-          Array.from({length: 5}).map((_, i) => (
-            <div key={i} className="h-16 animate-pulse rounded-xl border border-slate-200 bg-white" />
-          ))
-        ) : filtered.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-            No pricing entries match your selected filters.
-          </div>
-        ) : (
-          filtered.map((row) => {
-            const available = row.stock > 0 && row.provider_supported === 1;
-            return (
-              <div
-                key={row.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900">
-                    <span className="mr-1.5" aria-hidden="true">
-                      {row.country_flag}
-                    </span>
-                    {row.service_name}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    {row.country_name} ·{' '}
-                    <span className={available ? 'font-semibold text-emerald-700' : 'text-slate-500'}>
-                      {available ? `${row.stock} in stock` : 'Unavailable'}
-                    </span>
-                  </p>
-                </div>
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <span className="font-mono text-xs font-bold text-slate-900 tabular-nums">
-                    {formatMoney(row.price_cents)}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={!available}
-                    onClick={() => handlePurchase(row.id)}
-                    className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
-                  >
-                    {available ? 'Buy' : 'N/A'}
-                  </button>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-
-      {/* Desktop Pricing Table */}
-      <div className="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
+      {/* Virtual Numbers Pricing Table */}
+      <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
@@ -208,7 +159,7 @@ export function PricingPage() {
                         {available ? row.stock : 0}
                       </td>
                       <td className="px-5 py-3.5 text-right font-mono font-semibold text-slate-900 tabular-nums">
-                        {formatMoney(row.price_cents)}
+                        {formatUsd(row.price_cents)}
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <button
@@ -232,37 +183,37 @@ export function PricingPage() {
 
       {/* Temp Mail Domains Pricing */}
       {domains.length > 0 && (
-        <div className="mt-10 sm:mt-14">
-          <div className="flex items-center gap-2">
-            <Mail className="h-4.5 w-4.5 text-blue-700 sm:h-5 sm:w-5" />
-            <h2 className="font-display text-lg font-bold text-slate-950 sm:text-2xl">Temporary Email Domains</h2>
+        <div className="mt-14">
+          <div className="flex items-center gap-2.5">
+            <Mail className="h-5 w-5 text-blue-700" />
+            <h2 className="font-display text-2xl font-bold text-slate-950">Temporary Email Domains</h2>
           </div>
-          <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-            Disposable email domains with automatic expiry controls.
+          <p className="mt-1.5 text-sm text-slate-600">
+            Admin-approved disposable email domains with automatic expiry controls.
           </p>
 
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {domains.map((d) => (
               <div
                 key={d.id}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 sm:flex-col sm:items-stretch sm:justify-between sm:p-5"
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5"
               >
                 <div>
-                  <p className="font-mono text-sm font-semibold text-slate-900 sm:text-base">@{d.domain}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums sm:text-xs">
-                    Active Window: {d.ttl_minutes} min
+                  <p className="font-mono text-base font-semibold text-slate-900">@{d.domain}</p>
+                  <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                    Active Window: {d.ttl_minutes} minutes
                   </p>
                 </div>
-                <div className="flex items-center gap-3 sm:mt-5 sm:justify-between sm:border-t sm:border-slate-100 sm:pt-4">
-                  <span className="font-mono text-sm font-bold text-blue-700 tabular-nums sm:text-lg">
-                    {d.price_cents === 0 ? 'Free' : formatMoney(d.price_cents)}
+                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+                  <span className="font-mono text-lg font-bold text-blue-700 tabular-nums">
+                    {d.price_cents === 0 ? 'Free' : formatUsd(d.price_cents)}
                   </span>
                   <button
                     type="button"
                     onClick={() => navigate(user ? '/dashboard' : '/register', {tab: 'tempmail'})}
-                    className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-700 hover:text-white"
+                    className="rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-700 hover:text-white"
                   >
-                    Create
+                    Create Inbox
                   </button>
                 </div>
               </div>

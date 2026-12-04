@@ -1,9 +1,10 @@
 import {useState} from 'react';
 import {Smartphone, Mail, Wallet, ShieldCheck, ArrowUpRight} from 'lucide-react';
 import {useApp} from '../../context/AppContext';
+import {formatUsd} from '../../lib/api';
 
 export function HeroPreviewWidget() {
-  const {bootstrap, navigate, user, formatMoney} = useApp();
+  const {bootstrap, navigate, user} = useApp();
   const [activeTab, setActiveTab] = useState<'numbers' | 'tempmail' | 'wallet'>('numbers');
 
   const previewRoutes = (bootstrap?.inventory || []).slice(0, 4);
@@ -89,7 +90,7 @@ export function HeroPreviewWidget() {
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="font-mono text-sm font-semibold text-blue-300 tabular-nums">
-                      {formatMoney(item.price_cents)}
+                      {formatUsd(item.price_cents)}
                     </span>
                     <button
                       type="button"
@@ -125,7 +126,7 @@ export function HeroPreviewWidget() {
                   <p className="text-xs text-slate-400 tabular-nums">TTL {d.ttl_minutes} min</p>
                 </div>
                 <span className="font-mono text-xs font-semibold text-blue-300 tabular-nums">
-                  {d.price_cents === 0 ? 'Free' : formatMoney(d.price_cents)}
+                  {d.price_cents === 0 ? 'Free' : formatUsd(d.price_cents)}
                 </span>
               </div>
             ))}
@@ -148,7 +149,7 @@ export function HeroPreviewWidget() {
                 >
                   <span className="font-medium text-slate-200">{m.name}</span>
                   <span className="font-mono text-slate-400 tabular-nums">
-                    Min {formatMoney(m.min_amount_cents)}
+                    Min {formatUsd(m.min_amount_cents)}
                   </span>
                 </div>
               ))}

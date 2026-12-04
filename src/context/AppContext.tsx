@@ -1,15 +1,5 @@
 import React, {createContext, useCallback, useContext, useEffect, useState} from 'react';
 import {apiRequest} from '../lib/api';
-import {signOutFirebase} from '../lib/firebase';
-import {
-  detectDefaultCurrency,
-  detectDefaultLanguage,
-  formatConvertedMoney,
-  LANGUAGE_META,
-  TRANSLATIONS,
-  type CurrencyCode,
-  type LanguageCode,
-} from '../lib/i18n';
 import type {PublicBootstrap, UserProfile} from '../types';
 
 export type DashboardTab =
@@ -46,12 +36,6 @@ interface AppContextValue {
   updateUser: (user: UserProfile) => void;
   refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
-  currency: CurrencyCode;
-  setCurrency: (c: CurrencyCode) => void;
-  language: LanguageCode;
-  setLanguage: (l: LanguageCode) => void;
-  t: (typeof TRANSLATIONS)['en'];
-  formatMoney: (usdCents: number) => string;
   toasts: ToastItem[];
   pushToast: (type: ToastItem['type'], message: string) => void;
   dismissToast: (id: string) => void;
@@ -69,8 +53,6 @@ export function AppProvider({children}: {children: React.ReactNode}) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [currency, setCurrency] = useState<CurrencyCode>(() => detectDefaultCurrency());
-  const [language, setLanguage] = useState<LanguageCode>(() => detectDefaultLanguage());
 
   const pushToast = useCallback((type: ToastItem['type'], message: string) => {
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -98,12 +80,6 @@ export function AppProvider({children}: {children: React.ReactNode}) {
   useEffect(() => {
     refreshBootstrap();
   }, [refreshBootstrap]);
-
-  useEffect(() => {
-    const meta = LANGUAGE_META[language] || LANGUAGE_META.en;
-    document.documentElement.lang = language;
-    document.documentElement.dir = meta.dir;
-  }, [language]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -165,20 +141,12 @@ export function AppProvider({children}: {children: React.ReactNode}) {
     if (token) {
       await apiRequest('/api/auth/logout', {method: 'POST', token}).catch(() => undefined);
     }
-    await signOutFirebase();
     setToken(null);
     setUser(null);
     setDashboardTabState('overview');
     navigate('/');
     pushToast('info', 'You have been signed out securely.');
   }, [token, navigate, pushToast]);
-
-  const formatMoney = useCallback(
-    (usdCents: number) => formatConvertedMoney(usdCents, currency, bootstrap?.currencyRates || {}),
-    [currency, bootstrap?.currencyRates],
-  );
-
-  const t = TRANSLATIONS[language] || TRANSLATIONS.en;
 
   return (
     <AppContext.Provider
@@ -197,12 +165,6 @@ export function AppProvider({children}: {children: React.ReactNode}) {
         updateUser,
         refreshUser,
         logout,
-        currency,
-        setCurrency,
-        language,
-        setLanguage,
-        t,
-        formatMoney,
         toasts,
         pushToast,
         dismissToast,
